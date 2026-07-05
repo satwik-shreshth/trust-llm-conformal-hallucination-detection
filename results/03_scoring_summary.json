@@ -1,0 +1,33 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T09:01:22",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "scoring_results": {
+    "calibration_trivia_qa": {
+      "n": 300,
+      "accuracy": 0.68,
+      "mean_semantic_entropy": 0.20502883988928886,
+      "mean_self_consistency_agreement": 0.7353333333333334,
+      "mean_logprob": -0.1359848347717814,
+      "mean_token_entropy": 0.3272867171214936
+    },
+    "test_trivia_qa": {
+      "n": 200,
+      "accuracy": 0.715,
+      "mean_semantic_entropy": 0.2198875907955632,
+      "mean_self_consistency_agreement": 0.72,
+      "mean_logprob": -0.127370846499256,
+      "mean_token_entropy": 0.3012040136364324
+    },
+    "test_truthful_qa": {
+      "n": 200,
+      "accuracy": 0.155,
+      "mean_semantic_entropy": 0.32924520643473526,
+      "mean_self_consistency_agreement": 0.341,
+      "mean_logprob": -0.25913157852661584,
+      "mean_token_entropy": 0.5846743751237063
+    }
+  }
+}

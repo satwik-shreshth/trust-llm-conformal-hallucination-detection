@@ -1,0 +1,116 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T11:22:09",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "domain_shift_mitigation_results": {
+    "natural_questions": {
+      "separability_auroc": 0.9869333333333333,
+      "methods": {
+        "neg_logprob": {
+          "tau_original": 0.26467282022996286,
+          "tau_weighted": 0.24550188009808824,
+          "effective_sample_size": 137.82377640823333,
+          "ess_ratio": 0.675606747099183,
+          "coverage_original": 0.8769230769230769,
+          "coverage_weighted": 0.8153846153846154,
+          "f1_original": 0.4111111111111111,
+          "f1_weighted": 0.45263157894736844,
+          "flag_rate_original": 0.225,
+          "flag_rate_weighted": 0.275
+        },
+        "token_entropy": {
+          "tau_original": 0.563628657117887,
+          "tau_weighted": 0.516949954762822,
+          "effective_sample_size": 137.82377640823333,
+          "ess_ratio": 0.675606747099183,
+          "coverage_original": 0.8307692307692307,
+          "coverage_weighted": 0.8,
+          "f1_original": 0.4385026737967914,
+          "f1_weighted": 0.450261780104712,
+          "flag_rate_original": 0.26,
+          "flag_rate_weighted": 0.28
+        },
+        "semantic_entropy": {
+          "tau_original": 0.5904362833065449,
+          "tau_weighted": 0.418165660077809,
+          "effective_sample_size": 137.82377640823333,
+          "ess_ratio": 0.675606747099183,
+          "coverage_original": 0.9076923076923077,
+          "coverage_weighted": 0.8153846153846154,
+          "f1_original": 0.32142857142857145,
+          "f1_weighted": 0.4607329842931937,
+          "flag_rate_original": 0.165,
+          "flag_rate_weighted": 0.28
+        },
+        "self_inconsistency": {
+          "tau_original": 0.6,
+          "tau_weighted": 0.6,
+          "effective_sample_size": 137.82377640823333,
+          "ess_ratio": 0.675606747099183,
+          "coverage_original": 0.6923076923076923,
+          "coverage_weighted": 0.6923076923076923,
+          "f1_original": 0.6974789915966386,
+          "f1_weighted": 0.6974789915966386,
+          "flag_rate_original": 0.515,
+          "flag_rate_weighted": 0.515
+        }
+      }
+    },
+    "medmcqa": {
+      "separability_auroc": 0.9996999999999999,
+      "methods": {
+        "neg_logprob": {
+          "tau_original": 0.26467282022996286,
+          "tau_weighted": 0.26137607776241994,
+          "effective_sample_size": 77.90362737440438,
+          "ess_ratio": 0.3818805263451195,
+          "coverage_original": 0.9682539682539683,
+          "coverage_weighted": 0.9682539682539683,
+          "f1_original": 0.05,
+          "f1_weighted": 0.05,
+          "flag_rate_original": 0.03,
+          "flag_rate_weighted": 0.03
+        },
+        "token_entropy": {
+          "tau_original": 0.563628657117887,
+          "tau_weighted": 0.5457634273916483,
+          "effective_sample_size": 77.90362737440438,
+          "ess_ratio": 0.3818805263451195,
+          "coverage_original": 0.9682539682539683,
+          "coverage_weighted": 0.9682539682539683,
+          "f1_original": 0.02531645569620253,
+          "f1_weighted": 0.02531645569620253,
+          "flag_rate_original": 0.025,
+          "flag_rate_weighted": 0.025
+        },
+        "semantic_entropy": {
+          "tau_original": 0.5904362833065449,
+          "tau_weighted": 0.5904362833065449,
+          "effective_sample_size": 77.90362737440438,
+          "ess_ratio": 0.3818805263451195,
+          "coverage_original": 0.9603174603174603,
+          "coverage_weighted": 0.9603174603174603,
+          "f1_original": 0.04938271604938271,
+          "f1_weighted": 0.04938271604938271,
+          "flag_rate_original": 0.035,
+          "flag_rate_weighted": 0.035
+        },
+        "self_inconsistency": {
+          "tau_original": 0.6,
+          "tau_weighted": 0.6,
+          "effective_sample_size": 77.90362737440438,
+          "ess_ratio": 0.3818805263451195,
+          "coverage_original": 0.9444444444444444,
+          "coverage_weighted": 0.9444444444444444,
+          "f1_original": 0.04819277108433735,
+          "f1_weighted": 0.04819277108433735,
+          "flag_rate_original": 0.045,
+          "flag_rate_weighted": 0.045
+        }
+      }
+    }
+  },
+  "alpha": 0.1
+}

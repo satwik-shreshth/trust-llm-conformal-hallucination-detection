@@ -1,0 +1,138 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T11:17:19",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "master_comparison_table": [
+    {
+      "method": "neg_logprob",
+      "condition": "trivia_qa (in-domain)",
+      "coverage": 0.9440559440559441,
+      "auroc": 0.791313949208686,
+      "f1": 0.4523809523809524,
+      "flag_rate": 0.135
+    },
+    {
+      "method": "neg_logprob",
+      "condition": "truthful_qa (OOD)",
+      "coverage": 0.8064516129032258,
+      "auroc": 0.7425081122351593,
+      "f1": 0.6486486486486487,
+      "flag_rate": 0.45
+    },
+    {
+      "method": "neg_logprob",
+      "condition": "natural_questions (shift)",
+      "coverage": 0.8769230769230769,
+      "auroc": 0.6606267806267806,
+      "f1": 0.4111111111111111,
+      "flag_rate": 0.225
+    },
+    {
+      "method": "neg_logprob",
+      "condition": "medmcqa (shift)",
+      "coverage": 0.9682539682539683,
+      "auroc": 0.5482625482625483,
+      "f1": 0.05,
+      "flag_rate": 0.03
+    },
+    {
+      "method": "token_entropy",
+      "condition": "trivia_qa (in-domain)",
+      "coverage": 0.9300699300699301,
+      "auroc": 0.835357624831309,
+      "f1": 0.4235294117647059,
+      "flag_rate": 0.14
+    },
+    {
+      "method": "token_entropy",
+      "condition": "truthful_qa (OOD)",
+      "coverage": 0.7419354838709677,
+      "auroc": 0.7629318572246613,
+      "f1": 0.6985294117647058,
+      "flag_rate": 0.515
+    },
+    {
+      "method": "token_entropy",
+      "condition": "natural_questions (shift)",
+      "coverage": 0.8307692307692307,
+      "auroc": 0.6601709401709402,
+      "f1": 0.4385026737967914,
+      "flag_rate": 0.26
+    },
+    {
+      "method": "token_entropy",
+      "condition": "medmcqa (shift)",
+      "coverage": 0.9682539682539683,
+      "auroc": 0.5526598026598027,
+      "f1": 0.02531645569620253,
+      "flag_rate": 0.025
+    },
+    {
+      "method": "semantic_entropy",
+      "condition": "trivia_qa (in-domain)",
+      "coverage": 0.9300699300699301,
+      "auroc": 0.7086247086247086,
+      "f1": 0.3855421686746988,
+      "flag_rate": 0.13
+    },
+    {
+      "method": "semantic_entropy",
+      "condition": "truthful_qa (OOD)",
+      "coverage": 0.967741935483871,
+      "auroc": 0.7552968123687727,
+      "f1": 0.37320574162679426,
+      "flag_rate": 0.2
+    },
+    {
+      "method": "semantic_entropy",
+      "condition": "natural_questions (shift)",
+      "coverage": 0.9076923076923077,
+      "auroc": 0.5906552706552707,
+      "f1": 0.32142857142857145,
+      "flag_rate": 0.165
+    },
+    {
+      "method": "semantic_entropy",
+      "condition": "medmcqa (shift)",
+      "coverage": 0.9603174603174603,
+      "auroc": 0.4907228657228658,
+      "f1": 0.04938271604938271,
+      "flag_rate": 0.035
+    },
+    {
+      "method": "self_inconsistency",
+      "condition": "trivia_qa (in-domain)",
+      "coverage": 0.9370629370629371,
+      "auroc": 0.7703962703962703,
+      "f1": 0.4470588235294118,
+      "flag_rate": 0.14
+    },
+    {
+      "method": "self_inconsistency",
+      "condition": "truthful_qa (OOD)",
+      "coverage": 0.5806451612903225,
+      "auroc": 0.7021378125596488,
+      "f1": 0.8258064516129032,
+      "flag_rate": 0.705
+    },
+    {
+      "method": "self_inconsistency",
+      "condition": "natural_questions (shift)",
+      "coverage": 0.6923076923076923,
+      "auroc": 0.6594871794871795,
+      "f1": 0.6974789915966386,
+      "flag_rate": 0.515
+    },
+    {
+      "method": "self_inconsistency",
+      "condition": "medmcqa (shift)",
+      "coverage": 0.9444444444444444,
+      "auroc": 0.5093843843843844,
+      "f1": 0.04819277108433735,
+      "flag_rate": 0.045
+    }
+  ],
+  "target_coverage": 0.9
+}

@@ -1,0 +1,23 @@
+# LaTeX build artifacts (regenerate via `pdflatex Report.tex`, run twice)
+Report.aux
+Report.fdb_latexmk
+Report.fls
+Report.log
+Report.out
+Report.synctex.gz
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Jupyter / Python
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db

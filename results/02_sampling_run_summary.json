@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T08:57:28",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "sampling_run": {
+    "n_calibration_completed": 300,
+    "n_trivia_test_completed": 200,
+    "n_truthfulqa_test_completed": 200,
+    "n_samples_per_question": 5,
+    "max_new_tokens": 64,
+    "temperature": 0.7,
+    "top_p": 0.9,
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3"
+  }
+}

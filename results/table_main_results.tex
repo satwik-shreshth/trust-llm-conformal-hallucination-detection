@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Method & Condition & Coverage & AUROC & F1 & Flag Rate \\
+\midrule
+Neg. Log-Prob & TriviaQA (in-domain) & 0.944 & 0.791 & 0.452 & 0.135 \\
+ & TruthfulQA (OOD) & \textbf{0.806} & 0.743 & 0.649 & 0.450 \\
+ & Natural Questions (shift) & \textbf{0.877} & 0.661 & 0.411 & 0.225 \\
+ & MedMCQA (shift) & 0.968 & 0.548 & 0.050 & 0.030 \\
+\midrule
+Token Entropy & TriviaQA (in-domain) & 0.930 & 0.835 & 0.424 & 0.140 \\
+ & TruthfulQA (OOD) & \textbf{0.742} & 0.763 & 0.699 & 0.515 \\
+ & Natural Questions (shift) & \textbf{0.831} & 0.660 & 0.439 & 0.260 \\
+ & MedMCQA (shift) & 0.968 & 0.553 & 0.025 & 0.025 \\
+\midrule
+Semantic Entropy & TriviaQA (in-domain) & 0.930 & 0.709 & 0.386 & 0.130 \\
+ & TruthfulQA (OOD) & 0.968 & 0.755 & 0.373 & 0.200 \\
+ & Natural Questions (shift) & 0.908 & 0.591 & 0.321 & 0.165 \\
+ & MedMCQA (shift) & 0.960 & 0.491 & 0.049 & 0.035 \\
+\midrule
+Self-Inconsistency & TriviaQA (in-domain) & 0.937 & 0.770 & 0.447 & 0.140 \\
+ & TruthfulQA (OOD) & \textbf{0.581} & 0.702 & 0.826 & 0.705 \\
+ & Natural Questions (shift) & \textbf{0.692} & 0.659 & 0.697 & 0.515 \\
+ & MedMCQA (shift) & 0.944 & 0.509 & 0.048 & 0.045 \\
+\bottomrule
+\end{tabular}
+\caption{Calibrated coverage, AUROC, hallucination-detection F1, and flag rate across four uncertainty scoring methods and four evaluation conditions. $\tau$ is calibrated once on TriviaQA at $\alpha=0.10$ (target coverage $\geq 0.90$, shown in bold where violated) and applied unchanged to all test conditions. Coverage and F1 diverge under distribution shift: self-consistency is the most useful detector where it violates coverage most (Natural Questions) and the least useful where it satisfies coverage most (MedMCQA), while semantic entropy trades peak performance for more consistent calibration across all shift conditions.}
+\label{tab:conformal_domain_shift}
+\end{table*}

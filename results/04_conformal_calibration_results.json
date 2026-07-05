@@ -1,0 +1,146 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T09:01:34",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "conformal_calibration_results": {
+    "neg_logprob": {
+      "calibration": {
+        "tau": 0.26467282022996286,
+        "n_correct_calib": 204,
+        "n_total_calib": 300,
+        "calib_accuracy": 0.68
+      },
+      "in_domain_test_trivia_qa": {
+        "tau": 0.26467282022996286,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.715,
+        "empirical_false_flag_rate_on_correct": 0.055944055944055944,
+        "coverage_on_correct": 0.9440559440559441,
+        "overall_flag_rate": 0.135,
+        "hallucination_detection_precision": 0.7037037037037037,
+        "hallucination_detection_recall": 0.3333333333333333,
+        "hallucination_detection_f1": 0.4523809523809524,
+        "raw_auroc": 0.791313949208686
+      },
+      "ood_test_truthful_qa": {
+        "tau": 0.26467282022996286,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.155,
+        "empirical_false_flag_rate_on_correct": 0.1935483870967742,
+        "coverage_on_correct": 0.8064516129032258,
+        "overall_flag_rate": 0.45,
+        "hallucination_detection_precision": 0.9333333333333333,
+        "hallucination_detection_recall": 0.4970414201183432,
+        "hallucination_detection_f1": 0.6486486486486487,
+        "raw_auroc": 0.7425081122351593
+      }
+    },
+    "token_entropy": {
+      "calibration": {
+        "tau": 0.563628657117887,
+        "n_correct_calib": 204,
+        "n_total_calib": 300,
+        "calib_accuracy": 0.68
+      },
+      "in_domain_test_trivia_qa": {
+        "tau": 0.563628657117887,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.715,
+        "empirical_false_flag_rate_on_correct": 0.06993006993006994,
+        "coverage_on_correct": 0.9300699300699301,
+        "overall_flag_rate": 0.14,
+        "hallucination_detection_precision": 0.6428571428571429,
+        "hallucination_detection_recall": 0.3157894736842105,
+        "hallucination_detection_f1": 0.4235294117647059,
+        "raw_auroc": 0.835357624831309
+      },
+      "ood_test_truthful_qa": {
+        "tau": 0.563628657117887,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.155,
+        "empirical_false_flag_rate_on_correct": 0.25806451612903225,
+        "coverage_on_correct": 0.7419354838709677,
+        "overall_flag_rate": 0.515,
+        "hallucination_detection_precision": 0.9223300970873787,
+        "hallucination_detection_recall": 0.5621301775147929,
+        "hallucination_detection_f1": 0.6985294117647058,
+        "raw_auroc": 0.7629318572246613
+      }
+    },
+    "semantic_entropy": {
+      "calibration": {
+        "tau": 0.5904362833065449,
+        "n_correct_calib": 204,
+        "n_total_calib": 300,
+        "calib_accuracy": 0.68
+      },
+      "in_domain_test_trivia_qa": {
+        "tau": 0.5904362833065449,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.715,
+        "empirical_false_flag_rate_on_correct": 0.06993006993006994,
+        "coverage_on_correct": 0.9300699300699301,
+        "overall_flag_rate": 0.13,
+        "hallucination_detection_precision": 0.6153846153846154,
+        "hallucination_detection_recall": 0.2807017543859649,
+        "hallucination_detection_f1": 0.3855421686746988,
+        "raw_auroc": 0.7086247086247086
+      },
+      "ood_test_truthful_qa": {
+        "tau": 0.5904362833065449,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.155,
+        "empirical_false_flag_rate_on_correct": 0.03225806451612903,
+        "coverage_on_correct": 0.967741935483871,
+        "overall_flag_rate": 0.2,
+        "hallucination_detection_precision": 0.975,
+        "hallucination_detection_recall": 0.23076923076923078,
+        "hallucination_detection_f1": 0.37320574162679426,
+        "raw_auroc": 0.7552968123687727
+      }
+    },
+    "self_inconsistency": {
+      "calibration": {
+        "tau": 0.6,
+        "n_correct_calib": 204,
+        "n_total_calib": 300,
+        "calib_accuracy": 0.68
+      },
+      "in_domain_test_trivia_qa": {
+        "tau": 0.6,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.715,
+        "empirical_false_flag_rate_on_correct": 0.06293706293706294,
+        "coverage_on_correct": 0.9370629370629371,
+        "overall_flag_rate": 0.14,
+        "hallucination_detection_precision": 0.6785714285714286,
+        "hallucination_detection_recall": 0.3333333333333333,
+        "hallucination_detection_f1": 0.4470588235294118,
+        "raw_auroc": 0.7703962703962703
+      },
+      "ood_test_truthful_qa": {
+        "tau": 0.6,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.155,
+        "empirical_false_flag_rate_on_correct": 0.41935483870967744,
+        "coverage_on_correct": 0.5806451612903225,
+        "overall_flag_rate": 0.705,
+        "hallucination_detection_precision": 0.9078014184397163,
+        "hallucination_detection_recall": 0.757396449704142,
+        "hallucination_detection_f1": 0.8258064516129032,
+        "raw_auroc": 0.7021378125596488
+      }
+    }
+  },
+  "alpha": 0.1
+}

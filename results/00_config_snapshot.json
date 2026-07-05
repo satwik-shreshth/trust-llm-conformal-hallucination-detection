@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T05:45:47",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "config": {
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "load_in_4bit": true,
+    "max_new_tokens": 64,
+    "temperature": 0.7,
+    "top_p": 0.9,
+    "n_samples_per_question": 5,
+    "n_calibration": 300,
+    "n_test": 200,
+    "alpha": 0.1,
+    "nli_or_embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "semantic_sim_threshold": 0.85,
+    "calibration_dataset": "trivia_qa",
+    "ood_test_datasets": [
+      "truthful_qa",
+      "natural_questions",
+      "medmcqa"
+    ],
+    "output_dir": "/kaggle/working/trust_llm_outputs",
+    "cache_dir": "/kaggle/working/hf_cache",
+    "seed": 42
+  }
+}

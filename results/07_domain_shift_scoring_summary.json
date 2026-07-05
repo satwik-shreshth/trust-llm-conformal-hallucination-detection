@@ -1,0 +1,25 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T11:06:24",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "domain_shift_scoring_results": {
+    "test_natural_questions": {
+      "n": 200,
+      "accuracy": 0.325,
+      "mean_semantic_entropy": 0.4667700526490667,
+      "mean_self_consistency_agreement": 0.775,
+      "mean_logprob": -0.17964176328130216,
+      "mean_token_entropy": 0.4137616261597888
+    },
+    "test_medmcqa": {
+      "n": 200,
+      "accuracy": 0.63,
+      "mean_semantic_entropy": 0.17156083834823158,
+      "mean_self_consistency_agreement": 0.914,
+      "mean_logprob": -0.045690741216041476,
+      "mean_token_entropy": 0.10024605712859572
+    }
+  }
+}

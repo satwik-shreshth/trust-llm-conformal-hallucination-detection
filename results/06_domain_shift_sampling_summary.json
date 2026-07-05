@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T11:05:51",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "domain_shift_sampling_run": {
+    "n_natural_questions_completed": 200,
+    "n_medmcqa_completed": 200,
+    "n_samples_per_question": 5,
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3"
+  }
+}

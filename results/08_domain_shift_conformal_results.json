@@ -1,0 +1,126 @@
+{
+  "_meta": {
+    "saved_at": "2026-07-04T11:16:04",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "seed": 42
+  },
+  "domain_shift_conformal_results": {
+    "neg_logprob": {
+      "tau_from_trivia_qa_calibration": 0.26467282022996286,
+      "ood_test_natural_questions": {
+        "tau": 0.26467282022996286,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.325,
+        "empirical_false_flag_rate_on_correct": 0.12307692307692308,
+        "coverage_on_correct": 0.8769230769230769,
+        "overall_flag_rate": 0.225,
+        "hallucination_detection_precision": 0.8222222222222222,
+        "hallucination_detection_recall": 0.2740740740740741,
+        "hallucination_detection_f1": 0.4111111111111111,
+        "raw_auroc": 0.6606267806267806
+      },
+      "ood_test_medmcqa": {
+        "tau": 0.26467282022996286,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.63,
+        "empirical_false_flag_rate_on_correct": 0.031746031746031744,
+        "coverage_on_correct": 0.9682539682539683,
+        "overall_flag_rate": 0.03,
+        "hallucination_detection_precision": 0.3333333333333333,
+        "hallucination_detection_recall": 0.02702702702702703,
+        "hallucination_detection_f1": 0.05,
+        "raw_auroc": 0.5482625482625483
+      }
+    },
+    "token_entropy": {
+      "tau_from_trivia_qa_calibration": 0.563628657117887,
+      "ood_test_natural_questions": {
+        "tau": 0.563628657117887,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.325,
+        "empirical_false_flag_rate_on_correct": 0.16923076923076924,
+        "coverage_on_correct": 0.8307692307692307,
+        "overall_flag_rate": 0.26,
+        "hallucination_detection_precision": 0.7884615384615384,
+        "hallucination_detection_recall": 0.3037037037037037,
+        "hallucination_detection_f1": 0.4385026737967914,
+        "raw_auroc": 0.6601709401709402
+      },
+      "ood_test_medmcqa": {
+        "tau": 0.563628657117887,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.63,
+        "empirical_false_flag_rate_on_correct": 0.031746031746031744,
+        "coverage_on_correct": 0.9682539682539683,
+        "overall_flag_rate": 0.025,
+        "hallucination_detection_precision": 0.2,
+        "hallucination_detection_recall": 0.013513513513513514,
+        "hallucination_detection_f1": 0.02531645569620253,
+        "raw_auroc": 0.5526598026598027
+      }
+    },
+    "semantic_entropy": {
+      "tau_from_trivia_qa_calibration": 0.5904362833065449,
+      "ood_test_natural_questions": {
+        "tau": 0.5904362833065449,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.325,
+        "empirical_false_flag_rate_on_correct": 0.09230769230769231,
+        "coverage_on_correct": 0.9076923076923077,
+        "overall_flag_rate": 0.165,
+        "hallucination_detection_precision": 0.8181818181818182,
+        "hallucination_detection_recall": 0.2,
+        "hallucination_detection_f1": 0.32142857142857145,
+        "raw_auroc": 0.5906552706552707
+      },
+      "ood_test_medmcqa": {
+        "tau": 0.5904362833065449,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.63,
+        "empirical_false_flag_rate_on_correct": 0.03968253968253968,
+        "coverage_on_correct": 0.9603174603174603,
+        "overall_flag_rate": 0.035,
+        "hallucination_detection_precision": 0.2857142857142857,
+        "hallucination_detection_recall": 0.02702702702702703,
+        "hallucination_detection_f1": 0.04938271604938271,
+        "raw_auroc": 0.4907228657228658
+      }
+    },
+    "self_inconsistency": {
+      "tau_from_trivia_qa_calibration": 0.6,
+      "ood_test_natural_questions": {
+        "tau": 0.6,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.325,
+        "empirical_false_flag_rate_on_correct": 0.3076923076923077,
+        "coverage_on_correct": 0.6923076923076923,
+        "overall_flag_rate": 0.515,
+        "hallucination_detection_precision": 0.8058252427184466,
+        "hallucination_detection_recall": 0.6148148148148148,
+        "hallucination_detection_f1": 0.6974789915966386,
+        "raw_auroc": 0.6594871794871795
+      },
+      "ood_test_medmcqa": {
+        "tau": 0.6,
+        "alpha_target": 0.1,
+        "n_test": 200,
+        "test_accuracy": 0.63,
+        "empirical_false_flag_rate_on_correct": 0.05555555555555555,
+        "coverage_on_correct": 0.9444444444444444,
+        "overall_flag_rate": 0.045,
+        "hallucination_detection_precision": 0.2222222222222222,
+        "hallucination_detection_recall": 0.02702702702702703,
+        "hallucination_detection_f1": 0.04819277108433735,
+        "raw_auroc": 0.5093843843843844
+      }
+    }
+  },
+  "alpha": 0.1
+}

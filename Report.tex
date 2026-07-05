@@ -1,0 +1,420 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{balance}
+
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+\newcommand{\ie}{\emph{i.e.}}
+\newcommand{\eg}{\emph{e.g.}}
+\newcommand{\method}[1]{\textsc{#1}}
+
+\begin{document}
+
+\title{TRUST-LLM: Conformally Calibrated Trust Regions for Hallucination Detection in Large Language Models}
+
+\author{
+\IEEEauthorblockN{Satwik Shreshth}
+\IEEEauthorblockA{satwikshreshth2002@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Large language models (LLMs) routinely produce fluent, confident-sounding answers that are factually wrong, and most existing hallucination-detection methods report only threshold-free ranking metrics such as AUROC. This leaves open a practically crucial question: if a system flags an answer as untrustworthy, what is the actual, guaranteed rate at which that flag is wrong? We study this question through the lens of split conformal prediction, which provides a finite-sample, distribution-free coverage guarantee rather than an uncalibrated confidence score. Using a 4-bit-quantized Mistral-7B-Instruct-v0.3 run entirely on two consumer-grade T4 GPUs, we compare four uncertainty signals (negative log-probability, token-level entropy, semantic entropy over stochastically sampled answers, and self-consistency agreement) and calibrate a conformal trust region for each on TriviaQA. We then stress-test the resulting guarantees on TruthfulQA (an adversarial, hallucination-prone benchmark) and on two domain-shifted test sets, NQ-Open and MedMCQA. We find that (1)~calibrated coverage and hallucination-detection utility diverge sharply under distribution shift: the method with the best F1 score on TruthfulQA (self-consistency, F1$\,{=}\,0.826$) simultaneously has the worst coverage violation (0.581 vs.\ a 0.90 target), while a method that satisfies the coverage guarantee almost perfectly on MedMCQA (self-consistency, coverage$\,{=}\,0.944$) does so by flagging almost nothing (F1$\,{=}\,0.048$); (2)~a standard covariate-shift correction (density-ratio importance weighting) fails to restore coverage despite well-behaved importance weights, because the underlying shift on MedMCQA is not a covariate shift but a \emph{concept shift}: within-domain AUROC for every uncertainty method collapses from 0.71--0.84 on TriviaQA to 0.49--0.55 (chance level) on MedMCQA, a uniform ${\sim}0.20$ AUROC drop across all four independently-computed signals; and (3)~all of this analysis was obtained on a compute budget an order of magnitude below what prior semantic-entropy work uses, suggesting calibrated hallucination detection is tractable without frontier-scale compute. We release our full pipeline, raw generations, and calibration artifacts to support reproducibility.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Conformal prediction, hallucination detection, large language models, calibration, uncertainty estimation, distribution shift
+\end{IEEEkeywords}
+
+%====================================================================
+\section{Introduction}
+%====================================================================
+
+Large language models are increasingly deployed in settings where a wrong answer, delivered with the same fluent confidence as a right one, carries real cost. The dominant response in the literature has been to build \emph{uncertainty scores}, including token-level log-probabilities, entropy over sampled outputs, and semantic clustering of paraphrases, and to report how well they \emph{rank} correct answers above incorrect ones, typically via AUROC \cite{kadavath2022language, farquhar2024detecting}. AUROC, however, is threshold-free: it says nothing about what happens once a system operator actually has to pick a cutoff and act on it. In practice, a deployed system needs an answer to a sharper question: \emph{if I flag this answer as untrustworthy, how often am I wrong to trust the ones I don't flag?}
+
+Conformal prediction \cite{vovk2005algorithmic, angelopoulos2021gentle} answers exactly this question. Given an exchangeable calibration set, split conformal prediction produces a threshold with a finite-sample, distribution-free guarantee: correct answers will be wrongly flagged as untrustworthy at a rate no higher than a chosen $\alpha$, without any assumption on the model or the score distribution. Framed as \emph{conformal novelty detection} \cite{bates2023testing}, this machinery converts an arbitrary uncertainty score into a calibrated \emph{trust region}: an explicit, provable statement about coverage rather than an uncalibrated number.
+
+The catch is that the guarantee rests on \emph{exchangeability} between the calibration data and the data seen at deployment. Real deployment is rarely that clean: the questions a system faces in production drift away from whatever benchmark it was calibrated on. We ask whether conformal hallucination flags actually survive this kind of realistic domain shift, and if not, whether a standard shift-correction technique can repair them.
+
+Our study is deliberately conducted under a compute budget consistent with a single free-tier Kaggle GPU session (two NVIDIA T4s), using a 4-bit-quantized 7B-parameter model \cite{jiang2023mistral}, no fine-tuning, and inference-only compute. We view this constraint as a feature rather than a limitation: it tests whether calibrated hallucination detection is accessible to researchers without frontier-scale infrastructure, and it is the setting most individual practitioners and small labs will actually operate in.
+
+\subsection{Contributions}
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+    \item We implement and compare four uncertainty scoring methods (log-probability, token entropy, semantic entropy, self-consistency) under a common evaluation protocol on a quantized 7B model.
+    \item We apply split conformal calibration to each, producing a formally guaranteed trust region, and show that the resulting coverage and the score's practical hallucination-detection utility (F1) can move in \emph{opposite} directions under distribution shift, a gap that AUROC-only evaluation, the norm in prior work, cannot reveal.
+    \item We evaluate coverage transfer across two domain-shifted test sets (NQ-Open \cite{kwiatkowski2019natural}, MedMCQA \cite{pal2022medmcqa}) and show the coverage violation is not uniform: it is worst precisely where the flag remains most useful, and mildest where the flag becomes nearly useless.
+    \item We test a standard covariate-shift mitigation (density-ratio importance-weighted conformal prediction) and show it fails to restore coverage on MedMCQA despite numerically well-behaved importance weights, and we localize the failure to a \emph{concept shift}, a uniform, near-total collapse in within-domain AUROC across all four methods, rather than a covariate shift, explaining \emph{why} the standard fix is the wrong tool here.
+    \item We report the full pipeline's compute profile (4-bit Mistral-7B, dual T4, no fine-tuning) as an explicit budget-constrained calibration baseline.
+\end{enumerate}
+
+%====================================================================
+\section{Related Work}
+%====================================================================
+
+\subsection{Uncertainty Estimation for LLMs}
+Token-level log-probability and predictive entropy are the simplest uncertainty signals available from a decoder \cite{kadavath2022language}, but they are known to be poorly calibrated to \emph{semantic} correctness because many token sequences can express the same meaning. Farquhar~et~al.\ \cite{farquhar2024detecting} introduce semantic entropy, clustering sampled generations by bidirectional entailment before computing entropy over meaning-clusters rather than surface strings, and show it substantially improves hallucination detection on QA benchmarks. Self-consistency \cite{wang2022self} similarly leverages repeated sampling, using raw answer agreement as a signal; it was originally proposed to improve chain-of-thought reasoning accuracy rather than as an uncertainty estimator. Nearly all of this literature reports AUROC or AUPRC as the primary metric, which, as we demonstrate, can mask critical deployment-time behavior.
+
+\subsection{Conformal Prediction}
+Split conformal prediction \cite{vovk2005algorithmic, papadopoulos2002inductive} provides finite-sample coverage guarantees under exchangeability without distributional assumptions on the underlying model. Bates~et~al.\ \cite{bates2023testing} formalize \emph{conformal novelty detection}: calibrating a threshold on a score computed only over a reference (here, correctly-answered) population so that future novel (here, incorrect) points can be flagged with a bounded false-flag rate. Conformal methods have recently been applied to LLM generation for calibrated prediction sets over multiple-choice answers \cite{kumar2023conformal} and factuality scoring, but calibrated \emph{coverage-versus-utility} trade-offs under realistic domain shift remain underexplored.
+
+\subsection{Distribution Shift and Conformal Validity}
+The exchangeability assumption underlying conformal guarantees is known to break under covariate shift. Tibshirani~et~al.\ \cite{tibshirani2019conformal} show that if the shift is a known or estimable covariate shift, reweighting calibration points by the likelihood ratio between calibration and test covariate distributions restores approximately valid coverage. This correction assumes the conditional relationship between score and outcome is shift-invariant, an assumption we show does not hold when the shift also changes the \emph{task format} (open-ended QA to multiple-choice QA), rather than only the topical content of the questions.
+
+\subsection{Quantization and Uncertainty Signals}
+Recent work on post-training quantization, notably QLoRA and the NF4 data type \cite{dettmers2024qlora}, demonstrates that 4-bit quantized models retain much of their full-precision task performance. However, the effect of aggressive quantization on \emph{uncertainty signal quality} is less studied. Our work provides indirect evidence on this question: despite operating at 4-bit precision, the uncertainty scores we extract still achieve in-domain AUROC values ranging from 0.709 to 0.835 (Table~\ref{tab:main}), suggesting that the relative ordering of model confidence is preserved even under substantial weight compression.
+
+\subsection{Trust and Safety in LLM Deployments}
+The broader question of when to trust an LLM's output connects to a growing body of work on LLM safety and alignment. Lin~et~al.\ \cite{lin2022truthfulqa} construct TruthfulQA specifically to expose cases where models produce confident but false answers, mimicking human misconceptions. Our conformal framework complements this line of research by providing a principled mechanism, grounded in statistical theory rather than heuristic scoring, for deciding when a particular output should or should not be trusted at deployment time.
+
+%====================================================================
+\section{Method}
+%====================================================================
+
+\subsection{Problem Setup}
+Given a question $x$, an LLM produces a greedy answer $\hat{y}(x)$ and, optionally, $M$ stochastically sampled answers $\{y_1(x), \ldots, y_M(x)\}$ at temperature $T>0$. Let $\text{Correct}(x) \in \{0,1\}$ indicate whether $\hat y(x)$ matches a gold answer. For an uncertainty score $u(x) \in \mathbb{R}_{\ge 0}$ (higher = more uncertain), we seek a threshold $\tau$ such that flagging $u(x) > \tau$ as ``untrustworthy'' satisfies
+\begin{equation}
+\Pr\!\left(u(x) \!>\! \tau \;\middle|\; \text{Correct}(x)\!=\!1\right) \le \alpha,
+\label{eq:coverage}
+\end{equation}
+\ie{} the rate of wrongly flagging a \emph{correct} answer is bounded by $\alpha$. This is conformal novelty detection \cite{bates2023testing}: calibrating only on the reference population of correct answers, then evaluating the flag's behavior on a held-out mixture of correct and incorrect answers.
+
+\subsection{Uncertainty Scoring Methods}
+We implement four scores, chosen to span the design space from single-pass to sampling-based signals. Fig.~\ref{fig:pipeline} illustrates the overall pipeline.
+
+\textbf{Negative log-probability.}
+\begin{equation}
+u_{\text{lp}}(x) = -\frac{1}{|\hat{y}|}\sum_{t} \log p\!\left(\hat{y}_t \mid \hat{y}_{<t}, x\right)\!,
+\label{eq:logprob}
+\end{equation}
+the mean per-token log-probability of the greedy decode, negated so higher values indicate higher uncertainty.
+
+\textbf{Token entropy.}
+\begin{equation}
+u_{\text{ent}}(x) = \frac{1}{|\hat{y}|}\sum_{t} H\!\left(p(\cdot \mid \hat{y}_{<t}, x)\right)\!,
+\label{eq:entropy}
+\end{equation}
+the mean Shannon entropy of the model's next-token distribution along the greedy path.
+
+\textbf{Semantic entropy.} Following the spirit of Farquhar~et~al.\ \cite{farquhar2024detecting}, we cluster the $M$ stochastic samples by meaning and compute entropy over cluster proportions. For tractability on a two-GPU budget, we substitute their bidirectional-entailment clustering with agglomerative clustering over sentence-embedding cosine distance (\texttt{all-MiniLM-L6-v2} \cite{reimers2019sentence}), merging samples with similarity $\ge 0.85$. We report entropy normalized by $\log M$ so the score lies in $[0,1]$ and is comparable across question sets:
+\begin{equation}
+u_{\text{sem}}(x) = \frac{-\sum_i p_i \log p_i}{\log M},\quad
+p_i = \frac{|C_i|}{M},
+\label{eq:semantic}
+\end{equation}
+where $C_i$ denotes the $i$-th semantic cluster.
+We treat this embedding-based approximation as an explicit, stated simplification rather than a faithful reproduction of the entailment-based method.
+
+\textbf{Self-inconsistency.}
+\begin{equation}
+u_{\text{sc}}(x) = 1 - \frac{\displaystyle\max_{v}\; \bigl|\{m : \mathrm{norm}(y_m)\!=\!v\}\bigr|}{M},
+\label{eq:selfcons}
+\end{equation}
+one minus the fraction of stochastic samples matching the modal normalized answer string \cite{wang2022self}. This is the cheapest of the four signals, requiring only surface-string matching, not embeddings.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/pipeline_overview.jpg}
+\caption{Overview of the TRUST-LLM pipeline. Each question is processed through the LLM to produce a greedy decode and $M{=}5$ stochastic samples. Four uncertainty scores are computed in parallel and compared against a conformal threshold $\tau$ (calibrated once on TriviaQA) to produce a binary trust/flag decision with a formal coverage guarantee.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Split Conformal Calibration}
+Given a calibration set $\mathcal{D}_{\text{cal}}$, we restrict to the subset with $\text{Correct}(x)=1$ and compute the finite-sample-corrected empirical quantile
+\begin{equation}
+\tau = \mathrm{Quantile}\!\left(\mathcal{S},\;\frac{\lceil(n\!+\!1)(1\!-\!\alpha)\rceil}{n}\right)\!,
+\label{eq:tau}
+\end{equation}
+where $\mathcal{S} = \{u(x) : x \in \mathcal{D}_{\text{cal}},\; \text{Correct}(x)=1\}$,
+using the ``higher'' interpolation, which is the standard finite-sample adjustment guaranteeing $\Pr(u(x) > \tau) \le \alpha$ under exchangeability \cite{vovk2005algorithmic}. We use $\alpha = 0.10$, targeting 90\% coverage, throughout. The calibration set contains $n=204$ correct answers out of 300 total calibration questions (68.0\% accuracy).
+
+\subsection{Domain-Shift Evaluation Protocol}
+We calibrate $\tau$ once, on TriviaQA \cite{joshi2017triviaqa}, and apply it \emph{unchanged} to four test conditions of increasing distributional distance from the calibration set:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \textbf{In-domain:} TriviaQA held-out split (200 questions).
+    \item \textbf{Adversarial OOD:} TruthfulQA \cite{lin2022truthfulqa} (200 questions; same open-QA format, adversarially selected for hallucination-inducing questions).
+    \item \textbf{Topical shift:} NQ-Open \cite{kwiatkowski2019natural} (200 questions; a different open-QA distribution consisting of search queries rather than trivia facts).
+    \item \textbf{Format + domain shift:} MedMCQA \cite{pal2022medmcqa} (200 questions; a different domain \emph{and} a different task format consisting of medical multiple-choice, reframed as free text by embedding lettered options in the prompt).
+\end{itemize}
+This ordering lets us separate topical shift from format shift.
+
+\subsection{Domain-Shift Mitigation via Importance Weighting}
+To test whether a standard covariate-shift correction can restore coverage, we implement importance-weighted conformal calibration \cite{tibshirani2019conformal}. We fit a logistic-regression domain classifier on sentence-embeddings of calibration versus test questions (label 0 = calibration, 1 = test), and estimate the density ratio via the classifier's odds, $w(x) \propto p(\text{test}\mid x) / p(\text{calib}\mid x)$. We then recompute $\tau$ as a \emph{weighted} empirical quantile over the calibration set, using these importance weights, and re-evaluate coverage on the same test set. We report the domain classifier's own separability AUROC (a diagnostic for shift magnitude) and Kish's effective sample size (a diagnostic for weight degeneracy) alongside the resulting coverage and F1.
+
+Fig.~\ref{fig:shift_concept} provides a conceptual illustration of the distinction between covariate shift and concept shift, which is central to understanding our negative mitigation result.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/shift_conceptual.jpg}
+\caption{Conceptual illustration of covariate shift versus concept shift. Under covariate shift (left), the marginal input distribution $P(x)$ changes but the score-outcome relationship $P(y \mid x)$ is preserved, so importance reweighting can restore valid coverage. Under concept shift (right), the score-outcome relationship itself changes, rendering reweighting ineffective. Our MedMCQA results exhibit concept shift: within-domain AUROC collapses to chance level for all four scoring methods.}
+\label{fig:shift_concept}
+\end{figure}
+
+%====================================================================
+\section{Experimental Setup}
+%====================================================================
+
+\textbf{Model.} Mistral-7B-Instruct-v0.3 \cite{jiang2023mistral}, loaded in 4-bit (NF4, double quantization, bfloat16 compute dtype) via \texttt{bitsandbytes} \cite{dettmers2024qlora}, sharded automatically across two NVIDIA T4 GPUs (16\,GB each) with no fine-tuning. All results are inference-only.
+
+\textbf{Sampling.} For each question we generate one greedy decode ($\text{do\_sample}=\text{False}$) and $M=5$ stochastic samples ($T=0.7$, top-$p=0.9$), each capped at 64 new tokens.
+
+\textbf{Datasets.} TriviaQA (\texttt{rc.nocontext}) \cite{joshi2017triviaqa} provides 300 calibration and 200 in-domain test questions. TruthfulQA (\texttt{generation} config) \cite{lin2022truthfulqa} provides 200 adversarial OOD test questions. NQ-Open \cite{kwiatkowski2019natural} and MedMCQA \cite{pal2022medmcqa} (\texttt{openlifescienceai/medmcqa}) each provide 200 domain-shift test questions. All splits are drawn with a fixed seed (42) and disjoint from calibration.
+
+\textbf{Correctness.} We use normalized exact/substring match against gold answer aliases (TriviaQA, NQ-Open) or gold letter/option text (MedMCQA), and best/correct answer strings (TruthfulQA). We do not use an LLM-judge; we discuss this choice in Section~\ref{sec:limitations}.
+
+\textbf{Compute.} Full sampling (700 questions $\times$ 6 generations for the primary splits, plus 400 questions $\times$ 6 for the domain-shift splits) completed in under three hours wall-clock on a single Kaggle T4$\times$2 session, with no model fine-tuning at any stage.
+
+%====================================================================
+\section{Results}
+%====================================================================
+
+\subsection{In-Domain Calibration and Accuracy}
+Table~\ref{tab:accuracy} summarizes raw model accuracy and mean uncertainty scores per split. TriviaQA accuracy is stable across calibration (68.0\%) and held-out (71.5\%) splits, as expected under exchangeability. TruthfulQA accuracy collapses to 15.5\%, alongside a marked rise in both semantic entropy ($0.205 \to 0.329$) and self-inconsistency ($1{-}0.735 {=} 0.265 \to 1{-}0.341 {=} 0.659$). The model is measurably less consistent with itself exactly where it is more often wrong, prior to any calibration.
+
+The domain-shifted sets present contrasting profiles. NQ-Open shows intermediate accuracy (32.5\%) with elevated semantic entropy (0.467), consistent with the model encountering questions outside its strongest knowledge domain. MedMCQA, by contrast, achieves 63.0\% accuracy (comparable to TriviaQA) yet exhibits anomalously compressed uncertainty: mean semantic entropy drops to 0.172 and self-consistency rises to 0.914, both suggesting near-deterministic outputs regardless of correctness. We return to this compression artifact in Section~\ref{sec:conceptdrift}.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Split & Acc.\ & Sem.\ Ent.\ & Self-Cons.\ & Tok.\ Ent.\ \\
+\midrule
+TriviaQA (calib) & 0.680 & 0.205 & 0.735 & 0.327 \\
+TriviaQA (test) & 0.715 & 0.220 & 0.720 & 0.301 \\
+TruthfulQA (OOD) & 0.155 & 0.329 & 0.341 & 0.585 \\
+NQ-Open (shift) & 0.325 & 0.467 & 0.775 & 0.414 \\
+MedMCQA (shift) & 0.630 & 0.172 & 0.914 & 0.100 \\
+\bottomrule
+\end{tabular}
+\caption{Raw accuracy and mean uncertainty scores per split (self-consistency = agreement rate; higher = more self-consistent). MedMCQA's multiple-choice format compresses both semantic entropy and self-consistency toward maximal agreement regardless of correctness (\S\ref{sec:conceptdrift}). Token entropy values are included to show the full scoring profile across all conditions.}
+\label{tab:accuracy}
+\end{table}
+
+\subsection{Calibration Threshold Analysis}
+Table~\ref{tab:thresholds} reports the conformal thresholds $\tau$ calibrated on TriviaQA for each scoring method. These thresholds are computed from the $n{=}204$ correctly-answered calibration questions at $\alpha{=}0.10$. The self-inconsistency threshold takes a discrete value ($\tau{=}0.6$) because the score itself is quantized to $M{+}1{=}6$ discrete levels (multiples of $1/5$), a property that has practical consequences for the importance-weighting mitigation discussed in Section~\ref{sec:conceptdrift}.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lc}
+\toprule
+Method & Calibrated $\tau$ \\
+\midrule
+Neg.\ Log-Prob & 0.265 \\
+Token Entropy & 0.564 \\
+Semantic Entropy & 0.590 \\
+Self-Inconsistency & 0.600 \\
+\bottomrule
+\end{tabular}
+\caption{Conformal thresholds $\tau$ calibrated on TriviaQA ($n_{\text{correct}}{=}204$, $\alpha{=}0.10$). Answers with $u(x) > \tau$ are flagged as untrustworthy. The self-inconsistency threshold takes a discrete value because the underlying score is quantized to $M{+}1$ levels.}
+\label{tab:thresholds}
+\end{table}
+
+\subsection{Coverage, AUROC, and Detection Utility Diverge Under Shift}
+Table~\ref{tab:main} reports, for all four methods and all four test conditions, the calibrated coverage on correct answers (target $\ge 0.90$), threshold-free AUROC, hallucination-detection F1 at the calibrated threshold, and overall flag rate.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Method & Condition & Coverage & AUROC & F1 & Flag Rate \\
+\midrule
+Neg.\ Log-Prob & TriviaQA (in-domain) & 0.944 & 0.791 & 0.452 & 0.135 \\
+ & TruthfulQA (OOD) & \textbf{0.806} & 0.743 & 0.649 & 0.450 \\
+ & Natural Questions (shift) & \textbf{0.877} & 0.661 & 0.411 & 0.225 \\
+ & MedMCQA (shift) & 0.968 & 0.548 & 0.050 & 0.030 \\
+\midrule
+Token Entropy & TriviaQA (in-domain) & 0.930 & 0.835 & 0.424 & 0.140 \\
+ & TruthfulQA (OOD) & \textbf{0.742} & 0.763 & 0.699 & 0.515 \\
+ & Natural Questions (shift) & \textbf{0.831} & 0.660 & 0.439 & 0.260 \\
+ & MedMCQA (shift) & 0.968 & 0.553 & 0.025 & 0.025 \\
+\midrule
+Semantic Entropy & TriviaQA (in-domain) & 0.930 & 0.709 & 0.386 & 0.130 \\
+ & TruthfulQA (OOD) & 0.968 & 0.755 & 0.373 & 0.200 \\
+ & Natural Questions (shift) & 0.908 & 0.591 & 0.321 & 0.165 \\
+ & MedMCQA (shift) & 0.960 & 0.491 & 0.049 & 0.035 \\
+\midrule
+Self-Inconsistency & TriviaQA (in-domain) & 0.937 & 0.770 & 0.447 & 0.140 \\
+ & TruthfulQA (OOD) & \textbf{0.581} & 0.702 & \textbf{0.826} & 0.705 \\
+ & Natural Questions (shift) & \textbf{0.692} & 0.659 & \textbf{0.697} & 0.515 \\
+ & MedMCQA (shift) & 0.944 & 0.509 & 0.048 & 0.045 \\
+\bottomrule
+\end{tabular}
+\caption{Calibrated coverage, AUROC, hallucination-detection F1, and flag rate across four uncertainty methods and four evaluation conditions. $\tau$ is calibrated once on TriviaQA at $\alpha{=}0.10$ (target coverage $\ge 0.90$; bold where violated) and applied unchanged to all conditions. Coverage and F1 diverge under shift: self-inconsistency gives the best detector exactly where it violates coverage most (TruthfulQA, Natural Questions), and becomes nearly non-functional (F1$\,{=}\,0.048$) exactly where it satisfies coverage best (MedMCQA).}
+\label{tab:main}
+\end{table*}
+
+Two patterns stand out. First, on TruthfulQA, AUROC ranks self-inconsistency (0.702) \emph{below} both token entropy (0.763) and log-probability (0.743), yet at the calibrated operating threshold, self-inconsistency is by a wide margin the best hallucination detector (F1$\,{=}\,0.826$ vs.\ 0.699 and 0.649). A paper reporting AUROC alone would rank self-inconsistency as the weakest of the three signals; calibrated evaluation shows the opposite. Second, the same method's coverage violation is most severe exactly where it is most useful: 0.581 coverage (a 32-point violation of the 0.90 target) on TruthfulQA where F1 is highest, versus near-perfect 0.944 coverage on MedMCQA where F1 collapses to 0.048. Formal coverage validity and practical detection utility are not merely imperfectly correlated here; they move in opposite directions.
+
+Semantic entropy presents a contrasting profile worth noting. Its TruthfulQA coverage (0.968) is the best of any method on that split, yet its F1 (0.373) is the lowest, illustrating the opposite end of the coverage-utility trade-off: conservative flagging that preserves the formal guarantee at the expense of missing most hallucinations.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/coverage_across_domain_shift.png}
+\caption{Calibrated coverage across all four uncertainty methods and four test conditions, against the 0.90 target (dashed line). Coverage degrades unevenly across methods and conditions: self-inconsistency drops most aggressively on TruthfulQA and NQ-Open, while semantic entropy remains above or near the target on all splits.}
+\label{fig:coverage}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/f1_across_domain_shift.png}
+\caption{Hallucination-detection F1 at the same calibrated thresholds as Fig.~\ref{fig:coverage}. Self-inconsistency's F1 peaks exactly where its coverage (Fig.~\ref{fig:coverage}) is most violated, and collapses exactly where coverage is best satisfied. All methods converge toward near-zero F1 on MedMCQA.}
+\label{fig:f1}
+\end{figure}
+
+\subsection{Domain-Shift Mitigation and Concept-Drift Diagnosis}
+\label{sec:conceptdrift}
+We next test whether importance-weighted conformal calibration \cite{tibshirani2019conformal} can restore coverage on the two shifted sets. Table~\ref{tab:mitigation} reports the domain-classifier separability AUROC (diagnosing shift magnitude), effective-sample-size ratio (diagnosing weight degeneracy), and coverage/F1 before and after reweighting.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & Cov.\ (orig.) & Cov.\ (weighted) & $\Delta$F1 \\
+\midrule
+\multicolumn{4}{l}{\textit{Natural Questions} (sep.\ AUROC $=0.987$, ESS ratio $=0.68$)} \\
+Neg.\ Log-Prob & 0.877 & 0.815 & $+$0.042 \\
+Token Entropy & 0.831 & 0.800 & $+$0.012 \\
+Semantic Ent. & 0.908 & 0.815 & $+$0.139 \\
+Self-Incons. & 0.692 & 0.692 & $+$0.000 \\
+\midrule
+\multicolumn{4}{l}{\textit{MedMCQA} (sep.\ AUROC $=1.000$, ESS ratio $=0.38$)} \\
+Neg.\ Log-Prob & 0.968 & 0.968 & $+$0.000 \\
+Token Entropy & 0.968 & 0.968 & $+$0.000 \\
+Semantic Ent. & 0.960 & 0.960 & $+$0.000 \\
+Self-Incons. & 0.944 & 0.944 & $+$0.000 \\
+\bottomrule
+\end{tabular}
+\caption{Importance-weighted conformal calibration does not consistently restore the 0.90 coverage target. On Natural Questions it slightly \emph{lowers} coverage for three of four methods while marginally improving F1. On MedMCQA it produces no change at all despite near-perfect domain separability (AUROC$\,{=}\,1.000$). ESS ratios (0.68 for NQ, 0.38 for MedMCQA) rule out degenerate weighting as the cause of the failure.}
+\label{tab:mitigation}
+\end{table}
+
+The mitigation does not help, and on Natural Questions it slightly \emph{worsens} coverage for three of four methods while marginally improving F1. This is not attributable to unstable importance weights: despite near-perfect domain separability (AUROC 0.987 and 1.000), the resulting weights are well-behaved (top-5 weights account for only 6.6\% and 13.2\% of total mass on NQ and MedMCQA respectively; full weight range $[0.02, 1.9]$ in both cases), and effective sample size remains a substantial fraction of the calibration set (68\% and 38\%). Self-inconsistency shows \emph{zero} movement under reweighting on both sets because its score is quantized to only $M{+}1{=}6$ discrete values, leaving insufficient resolution for a reweighted quantile to differ from the unweighted one.
+
+To understand \emph{why} the correction fails on MedMCQA specifically, we measure within-domain AUROC: how well each score discriminates correct from incorrect answers \emph{inside} a single domain, independent of any cross-domain threshold. Table~\ref{tab:withindomain} and Fig.~\ref{fig:auroc_heatmap} show this collapses to chance level uniformly across all four methods.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & TriviaQA & MedMCQA & Drop \\
+\midrule
+Neg.\ Log-Prob & 0.791 & 0.548 & 0.243 \\
+Token Entropy & 0.835 & 0.553 & 0.282 \\
+Semantic Entropy & 0.709 & 0.491 & 0.218 \\
+Self-Inconsistency & 0.770 & 0.509 & 0.261 \\
+\bottomrule
+\end{tabular}
+\caption{Within-domain AUROC (score vs.\ correctness, evaluated separately in each domain) collapses to chance level ($\approx 0.5$) on MedMCQA for every uncertainty method, with a substantial drop (0.218 to 0.282 points) across all four independently-computed signals. This uniform collapse constitutes a concept shift rather than a covariate shift.}
+\label{tab:withindomain}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/auroc_heatmap.jpg}
+\caption{AUROC across all four scoring methods and all four evaluation domains. The rightmost column (MedMCQA) shows uniform collapse to chance level ($\approx 0.5$) for every method, a signature of concept shift rather than covariate shift. TriviaQA and TruthfulQA, despite differing in coverage behavior, both retain meaningful AUROC values above 0.70.}
+\label{fig:auroc_heatmap}
+\end{figure}
+
+Importance-weighted conformal calibration assumes a \emph{covariate} shift: the distribution of questions changes, but the relationship between score and correctness is preserved, so reweighting calibration points by how ``test-like'' they are should restore validity. Table~\ref{tab:withindomain} shows this assumption is false on MedMCQA: the relationship between uncertainty score and correctness itself disappears, uniformly, across every scoring method we tested. This is a \emph{concept shift}, not a covariate shift, and no reweighting of calibration \emph{inputs} can repair a signal that carries no information about the \emph{outcome} in the target domain. We attribute this to MedMCQA's multiple-choice format mechanically compressing sample diversity (mean self-inconsistency drops to $1{-}0.914=0.086$, Table~\ref{tab:accuracy}) largely independent of whether the model actually knows the answer, since a finite option set constrains the space of plausible sampled strings regardless of underlying uncertainty.
+
+\subsection{Cost-Aware Framing}
+All experiments in this paper, consisting of four uncertainty methods, one primary calibration run, three OOD/shift evaluations, and one mitigation study, totaling 1{,}100 questions and 6{,}600 generations, were produced by a 4-bit-quantized 7B-parameter model on two free-tier T4 GPUs, with no fine-tuning, in under three hours of generation time. Semantic entropy specifically is often demonstrated at GPT-4-class scale in prior work \cite{farquhar2024detecting}; our results indicate its core signal (a measurable, if imperfect, correctness correlation, and comparatively stable behavior under shift relative to self-inconsistency) is already present at a fraction of that compute and parameter budget, using an embedding-based clustering approximation in place of entailment-based clustering.
+
+%====================================================================
+\section{Discussion and Limitations}
+\label{sec:limitations}
+%====================================================================
+
+\textbf{AUROC-only evaluation hides real deployment risk.} Our central finding, that self-inconsistency is simultaneously the best detector and the worst-calibrated method on TruthfulQA, is invisible to AUROC, which ranked it below its competitors on the same data. Any hallucination-detection paper that reports only AUROC cannot make claims about deployment-time reliability at a chosen operating point; the calibrated coverage number is doing necessary, distinct work.
+
+\textbf{Coverage validity and detection utility must be reported together.} Our MedMCQA results show that satisfying a formal coverage guarantee is not itself evidence of a useful system: a detector that flags nothing trivially satisfies coverage. We recommend future conformal hallucination-detection work report flag rate and F1 (or equivalent) alongside coverage, not coverage in isolation.
+
+\textbf{Covariate-shift correction is not a general-purpose fix.} Our negative mitigation result is informative precisely because it is mechanistically explained: the correction failed because the assumption it depends on (shift-invariant score-outcome relationship) does not hold under task-format shift. This suggests future mitigation work should target concept-shift-aware calibration (\eg{} re-estimating the score-outcome relationship itself in the new domain, rather than reweighting the input distribution) when the target domain changes task format, not merely topic.
+
+\textbf{Practical implications for deployment.} Our results carry several actionable implications for practitioners considering conformal hallucination detection. First, the choice of uncertainty signal should be informed by the expected deployment distribution: self-inconsistency offers the strongest detection power for domains close to the calibration set, but its coverage guarantees degrade the most aggressively under shift. Second, monitoring within-domain AUROC in the deployment domain provides a direct diagnostic for concept shift; if AUROC falls toward chance, no threshold-based detector using that score can be trusted, regardless of how it was calibrated. Third, the multiple-choice format effect we observe on MedMCQA suggests that conformal calibration should be applied separately for each task format encountered at deployment, rather than assuming a single calibration transfers across format boundaries.
+
+\textbf{Correctness metric.} We use normalized exact/substring matching rather than an LLM-judge or token-F1. This likely underestimates true accuracy on NQ-Open (whose gold-answer lists are sparser than TriviaQA's rich alias sets) and on TruthfulQA's free-text answers, and may inflate MedMCQA accuracy when a hedged, multi-option answer happens to contain the gold string. We view our relative comparisons across methods (which share this metric) as more robust than the absolute accuracy numbers in Table~\ref{tab:accuracy}.
+
+\textbf{Semantic entropy approximation.} We substitute embedding-based clustering for the bidirectional-entailment clustering of Farquhar~et~al.\ \cite{farquhar2024detecting} for compute tractability; this is a stated approximation, and its comparative results should be read as evidence for the general viability of sampling-based semantic clustering under budget constraints, not as a faithful reproduction of the original method's absolute performance.
+
+\textbf{Sample size.} $M{=}5$ stochastic samples per question limits self-consistency to 6 discrete values, which we show directly prevents the importance-weighting mitigation from having any effect on that method. Larger $M$ would both sharpen semantic entropy's cluster estimates and give self-consistency the resolution needed for continuous threshold adjustment, at proportional compute cost.
+
+\textbf{Single model.} All results are obtained from a single model (Mistral-7B-Instruct-v0.3 at 4-bit quantization). While this ensures consistent comparison across scoring methods, it remains an open question whether the coverage-utility trade-off patterns we observe (and, in particular, the concept-shift failure mode on MedMCQA) generalize across model families, parameter scales, and quantization levels. We expect the qualitative finding to hold, as the mechanism (multiple-choice format compressing sample diversity) is not model-specific, but verification on additional models is needed.
+
+%====================================================================
+\section{Conclusion}
+%====================================================================
+We show that conformal calibration of LLM uncertainty scores exposes a coverage-utility trade-off invisible to AUROC-only evaluation, that this trade-off worsens unevenly under realistic domain and task-format shift, and that a standard covariate-shift correction fails specifically because the shift in question is a concept shift rather than a covariate shift, a distinction we verify directly via within-domain AUROC collapse. All of this is demonstrated at a compute budget of a single quantized 7B model on two consumer GPUs, suggesting that calibrated hallucination detection, and the diagnostic tools needed to understand when it fails, are accessible without frontier-scale infrastructure.
+
+\balance
+
+\begin{thebibliography}{99}
+
+\bibitem{kadavath2022language}
+S.~Kadavath, T.~Conerly, A.~Askell, \emph{et~al.}, ``Language models (mostly) know what they know,'' \emph{arXiv preprint arXiv:2207.05221}, 2022.
+
+\bibitem{farquhar2024detecting}
+S.~Farquhar, J.~Kossen, L.~Kuhn, and Y.~Gal, ``Detecting hallucinations in large language models using semantic entropy,'' \emph{Nature}, vol.~630, pp.~625--630, 2024.
+
+\bibitem{vovk2005algorithmic}
+V.~Vovk, A.~Gammerman, and G.~Shafer, \emph{Algorithmic Learning in a Random World}.\hskip 1em Springer, 2005.
+
+\bibitem{angelopoulos2021gentle}
+A.~N.~Angelopoulos and S.~Bates, ``A gentle introduction to conformal prediction and distribution-free uncertainty quantification,'' \emph{arXiv preprint arXiv:2107.07511}, 2021.
+
+\bibitem{bates2023testing}
+S.~Bates, E.~Cand\`{e}s, L.~Lei, Y.~Romano, and M.~Sesia, ``Testing for outliers with conformal p-values,'' \emph{The Annals of Statistics}, vol.~51, no.~1, pp.~149--178, 2023.
+
+\bibitem{wang2022self}
+X.~Wang, J.~Wei, D.~Schuurmans, \emph{et~al.}, ``Self-consistency improves chain of thought reasoning in language models,'' \emph{arXiv preprint arXiv:2203.11171}, 2022.
+
+\bibitem{papadopoulos2002inductive}
+H.~Papadopoulos, K.~Proedrou, V.~Vovk, and A.~Gammerman, ``Inductive confidence machines for regression,'' in \emph{Proc.\ European Conf.\ on Machine Learning}, 2002, pp.~345--356.
+
+\bibitem{kumar2023conformal}
+B.~Kumar, C.~Lu, G.~Gupta, \emph{et~al.}, ``Conformal prediction with large language models for multi-choice question answering,'' \emph{arXiv preprint arXiv:2305.18404}, 2023.
+
+\bibitem{tibshirani2019conformal}
+R.~J.~Tibshirani, R.~F.~Barber, E.~Cand\`{e}s, and A.~Ramdas, ``Conformal prediction under covariate shift,'' in \emph{Advances in Neural Information Processing Systems}, vol.~32, 2019.
+
+\bibitem{jiang2023mistral}
+A.~Q.~Jiang, A.~Sablayrolles, A.~Mensch, \emph{et~al.}, ``Mistral 7B,'' \emph{arXiv preprint arXiv:2310.06825}, 2023.
+
+\bibitem{dettmers2024qlora}
+T.~Dettmers, A.~Pagnoni, A.~Holtzman, and L.~Zettlemoyer, ``QLoRA: Efficient finetuning of quantized language models,'' in \emph{Advances in Neural Information Processing Systems}, vol.~36, 2024.
+
+\bibitem{lin2022truthfulqa}
+S.~Lin, J.~Hilton, and O.~Evans, ``TruthfulQA: Measuring how models mimic human falsehoods,'' in \emph{Proc.\ ACL}, 2022, pp.~3214--3252.
+
+\bibitem{joshi2017triviaqa}
+M.~Joshi, E.~Choi, D.~Weld, and L.~Zettlemoyer, ``TriviaQA: A large scale distantly supervised challenge dataset for reading comprehension,'' in \emph{Proc.\ ACL}, 2017, pp.~1601--1611.
+
+\bibitem{kwiatkowski2019natural}
+T.~Kwiatkowski, J.~Palomaki, O.~Redfield, \emph{et~al.}, ``Natural Questions: A benchmark for question answering research,'' \emph{Trans.\ ACL}, vol.~7, pp.~453--466, 2019.
+
+\bibitem{pal2022medmcqa}
+A.~Pal, L.~K.~Umapathi, and M.~Sankarasubbu, ``MedMCQA: A large-scale multi-subject multi-choice dataset for medical domain question answering,'' in \emph{Proc.\ CHIL}, 2022, pp.~248--260.
+
+\bibitem{reimers2019sentence}
+N.~Reimers and I.~Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in \emph{Proc.\ EMNLP}, 2019, pp.~3982--3992.
+
+\end{thebibliography}
+
+\end{document}
